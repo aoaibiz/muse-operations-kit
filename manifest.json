@@ -4,7 +4,7 @@
     ".gitattributes": "d60f352d0db1404c70afb4bb8b2ca3fd1c610572aa40720e8a0b7baa7885418c",
     ".github/workflows/check.yml": "2cf97a2c93d3fafc7ae2e9481ded7af5e9cc04b0b128114f013ac5afe8236dbf",
     ".gitignore": "bc58701957f5db196e3393f8c1130387d9067163a032e95f45543ef59d98816f",
-    "INSTALL.md": "c867c0f0725545e955df1fc0bbec9fb08c1f3a0164820801785a162de7223da7",
+    "INSTALL.md": "545090fa62f985f0611b5e55ec4c5657408d173b96f55d2de9d2ab12a4cf61e0",
     "LICENSE": "0c57323676ea072334fa44ea136da64f321a06963fcd92ba8472ca98fad8c8ca",
     "README.md": "68b850d93fd6568ebaf2d4956429128c21c9fa7e01464e0b61b6b4cf966b78bd",
     "SECURITY.md": "ae02ec0d4826c2f103b32a9fd738822a9ec4abd1374748ac2f977463fc9dfaf2",
@@ -33,13 +33,13 @@
     "payload/tools/said-mark.sh": "eae838edab99022338136bcb12c17e06d45e8f603626ebc1dbbeea42cbddf93a",
     "payload/tools/stall-watch.sh": "d19273603e07d81ee383b52bdaa28db76b47b29c63c96aed0cd34e6f92595542",
     "scripts/check_release.py": "bc2b6986bbb5f6436aabe5ccd378ff1070e0a4fa6ffd485a7d28b4d23183f946",
-    "scripts/install.py": "348bdcc415a4fbc2b091886eddbe602219c2dbf99f65d0c5cd633a9844008421",
+    "scripts/install.py": "4cb2414a8e820dab231f66b038bfb8580d34096d5add1cfc878abcdd5b08fd67",
     "scripts/make_manifest.py": "7f0910e1592f6b928635ef3bba90d43df1697aea5c6098d52498a277b2fa333a",
     "templates/audit-pack-template.md": "4d3042079942e6f5f915a329028134cb0f015ce392c2b0f78402cec91e4d792b",
     "templates/incident-replay.md": "498808bc9057160b5351c9f0029286d9cd561b6fe8f6411cd1420b66b82ea445",
     "templates/pillar-worksheet.md": "067f68ca19626a60198d9bce97a79c2442876f7465cf0fd3c2c6933acfe58e7c",
     "tests/test_check_release.py": "78b6ad0be4814979ae972d29a3ac350ae75a70fa40deb5343991aaa0b2a0950f",
-    "tests/test_install.py": "48e17cccd392ce73b5ede5ed07d06b29baa5ef4f75a4d72419c0d2ab4c4a926b",
+    "tests/test_install.py": "90920e11ed089018be85617b4707bdd535102aa910eac325fd795a97b57115d2",
     "tests/test_tools.py": "e7893224027169961a65308211bf7662436cb27695457119f838aa0b4d70b5b4"
   }
 }

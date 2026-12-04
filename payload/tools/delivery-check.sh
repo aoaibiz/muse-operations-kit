@@ -56,12 +56,12 @@ case "$cmd" in
     lock_acquire
     trap lock_release EXIT
     tmp=$(mktemp "$STORE.tmp.XXXXXX")
-    S="$slug" awk -F '\t' '$1 != ENVIRON["S"]' "$STORE" > "$tmp" && mv "$tmp" "$STORE"
     {
+      S="$slug" awk -F '\t' '$1 != ENVIRON["S"]' "$STORE"
       printf '%s\t%s' "$slug" "$now"
       for kv in "$@"; do printf '\t%s' "$kv"; done
       printf '\n'
-    } >> "$STORE"
+    } > "$tmp" && mv "$tmp" "$STORE"
     lock_release
     trap - EXIT
     echo "recorded: $slug"

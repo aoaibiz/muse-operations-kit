@@ -102,6 +102,45 @@ class ToolsTest(unittest.TestCase):
         self.assertEqual(len(lines), 20,
                          f"lines={len(lines)} slugs={slugs} files={leftovers} results={results}")
 
+    def test_numeric_looking_keys_are_distinct(self):
+        # Keys that look like numbers are compared as text: "01" and "1"
+        # are different records, and "1.10" does not match a "1.1" record.
+        env = {"DELIVERY_STORE": str(self.store)}
+        args = ["design=done", "widths=both", "tapped=all", "overflow=none",
+                "verified_at=2026-01-01", "definition=end-to-end", "evidence=prod"]
+        bash(TOOLS / "delivery-check.sh", "record", "01", *args, env_extra=env)
+        bash(TOOLS / "delivery-check.sh", "record", "1", *args, env_extra=env)
+        lines = [l for l in self.store.read_text(encoding="utf-8").splitlines() if l.strip()]
+        self.assertEqual(len(lines), 2)
+        env2 = {"REPORT_GATE_STORE": str(self.store)}
+        bash(TOOLS / "report-gate.sh", "record", "1.1", "prod evidence", env_extra=env2)
+        r = bash(TOOLS / "report-gate.sh", "check", "1.10", env_extra=env2)
+        self.assertEqual(r.returncode, 1)
+        r = bash(TOOLS / "report-gate.sh", "check", "1.1", env_extra=env2)
+        self.assertEqual(r.returncode, 0)
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0,
+                     "permission-based unreadable store needs a non-root POSIX user")
+    def test_unreadable_store_stops_and_keeps_lines(self):
+        # A store that cannot be read must stop the record with a reason,
+        # never rewrite the store from an empty copy.
+        env = {"DELIVERY_STORE": str(self.store)}
+        args = ["design=done", "widths=both", "tapped=all", "overflow=none",
+                "verified_at=2026-01-01", "definition=end-to-end", "evidence=prod"]
+        bash(TOOLS / "delivery-check.sh", "record", "keepme", *args, env_extra=env)
+        before = self.store.read_bytes()
+        self.store.chmod(0)
+        try:
+            r = bash(TOOLS / "delivery-check.sh", "record", "newkey", *args,
+                     env_extra=env)
+        finally:
+            self.store.chmod(0o644)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("not readable", r.stderr)
+        self.assertEqual(self.store.read_bytes(), before)
+        leftovers = [p.name for p in self.tmp.iterdir() if p.name != "store.tsv"]
+        self.assertEqual(leftovers, [])
+
     def test_report_gate_money(self):
         env = {"REPORT_GATE_STORE": str(self.store)}
         r = bash(TOOLS / "report-gate.sh", "check", "k", "--money", env_extra=env)

@@ -61,7 +61,7 @@
 | E_STATE | plan / apply / verify / rollback / recover | 導入の記録が無い・壊れている・想定外の形をしている／中断した適用の記録が残っている（plan・apply・rollback の時） |
 | E_INTERNAL | 全般 | 上記以外の内部の失敗 |
 
-補足：Windows ではプロセスの生死を確かめる手段が異なるため、錠は「生きている」側に倒して判定する。止まったままの錠は、1時間を超えたら `recover --force-unlock` で外せる。
+補足：Windows では錠を持っているプロセスの生死を OS に直接確かめる（確かめられない時は「生きている」側に倒す）。止まったままの錠は、1時間を超えたら `recover --force-unlock` で外せる。
 
 エラーは構造化された形（`error`＋`stage`＋`detail` の JSON）で返る。生の traceback は出さない。
 

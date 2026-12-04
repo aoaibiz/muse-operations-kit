@@ -187,7 +187,7 @@ class InstallTest(unittest.TestCase):
         backup_root = self.home / ".muse-ops-kit-backup" / "stamp-test"
         (backup_root / "memory").mkdir(parents=True)
         original = "# original open items\n"
-        (backup_root / "memory" / "open-items.md").write_text(original, encoding="utf-8")
+        (backup_root / "memory" / "open-items.md").write_bytes(original.encode())
         (self.home / "memory").mkdir(parents=True)
         payload = (KIT / "payload" / "memory" / "open-items.md").read_bytes()
         begin = b"<!-- muse-operations-kit:begin memory/open-items.md -->"
@@ -306,6 +306,7 @@ class InstallTest(unittest.TestCase):
         self.assertFalse((self.home / "MEMORY.md").exists())
         self.assertFalse((self.home / ".muse-ops-kit" / "state.json").exists())
 
+    @unittest.skipIf(ON_WINDOWS, "executable bit differs on Windows")
     def test_recover_restores_executable_bit(self):
         # review round 3, Q3: recover must restore the backup's mode, or
         # the installed tools silently stop being executable

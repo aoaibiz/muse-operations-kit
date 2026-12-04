@@ -51,13 +51,18 @@ case "$cmd" in
       lock_acquire
       trap lock_release EXIT
       tmp=$(mktemp "$STORE.tmp.XXXXXX")
-      {
-        K="$key" awk -F '\t' '$1 != ENVIRON["K"]' "$STORE"
-        printf '%s\t%s\t%s\t%s\n' "$key" "$now" "$evidence" "$money"
-      } > "$tmp" && mv "$tmp" "$STORE"
+      if ! K="$key" awk -F '\t' '($1 "") != (ENVIRON["K"] "")' "$STORE" > "$tmp"; then
+        rm -f "$tmp"; lock_release; trap - EXIT
+        echo "NG: store is not readable: $STORE" >&2; exit 2
+      fi
+      printf '%s\t%s\t%s\t%s\n' "$key" "$now" "$evidence" "$money" >> "$tmp"
+      if ! mv "$tmp" "$STORE"; then
+        rm -f "$tmp"; lock_release; trap - EXIT
+        echo "NG: could not replace the store: $STORE" >&2; exit 2
+      fi
       lock_release
       trap - EXIT
-      if K="$key" awk -F '\t' '$1 == ENVIRON["K"] {f=1} END {exit !f}' "$STORE"; then ok=1; break; fi
+      if K="$key" awk -F '\t' '($1 "") == (ENVIRON["K"] "") {f=1} END {exit !f}' "$STORE"; then ok=1; break; fi
       sleep 0.2 2>/dev/null || sleep 1
     done
     case "$ok" in "") echo "NG: record did not stick for $key" >&2; exit 2;; esac
@@ -65,7 +70,7 @@ case "$cmd" in
     ;;
   check)
     case "$key" in "") echo "usage: report-gate.sh check <key> [--money]" >&2; exit 2;; esac
-    row=$(K="$key" awk -F '\t' '$1 == ENVIRON["K"] {print; exit}' "$STORE")
+    row=$(K="$key" awk -F '\t' '($1 "") == (ENVIRON["K"] "") {print; exit}' "$STORE")
     case "$row" in "") echo "NG: no verification record for $key"; exit 1;; esac
     evidence=$(printf '%s' "$row" | cut -f3)
     case "$evidence" in "") echo "NG: evidence field is empty"; exit 1;; esac

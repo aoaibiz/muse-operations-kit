@@ -338,10 +338,23 @@ def pid_alive(pid) -> bool:
     if not isinstance(pid, int) or pid <= 0:
         return False
     if os.name == "nt":
-        # os.kill(pid, 0) is not a liveness check on Windows (0 is
-        # CTRL_C_EVENT there). Stay conservative: treat the holder as
-        # alive and let the age rule / --force-unlock handle stale locks.
-        return True
+        # os.kill(pid, 0) is not a liveness check on Windows. Ask the
+        # kernel directly: open the process and read its exit code.
+        try:
+            import ctypes
+            kernel32 = ctypes.windll.kernel32
+            handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+            if not handle:
+                return False
+            try:
+                code = ctypes.c_ulong()
+                if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+                    return True  # cannot tell: stay conservative
+                return code.value == 259  # STILL_ACTIVE
+            finally:
+                kernel32.CloseHandle(handle)
+        except Exception:
+            return True
     try:
         os.kill(pid, 0)
         return True
@@ -517,7 +530,7 @@ def make_backup(target: Path, target_rel: str, backup_root: Path):
         out.flush()
         os.fsync(out.fileno())
     os.chmod(rel_dst, stat.S_IMODE(os.lstat(src).st_mode))
-    return str(rel_dst.relative_to(target)), sha256_bytes(data)
+    return rel_dst.relative_to(target).as_posix(), sha256_bytes(data)
 
 
 def make_backup_bytes(backup_root: Path, target_rel: str, data: bytes, mode: int, suffix: str = ""):
@@ -613,7 +626,7 @@ def cmd_apply(args):
                     data = tdst.read_bytes()
                     p = make_backup_bytes(backup_root, item["target"], data,
                                           stat.S_IMODE(os.lstat(tdst).st_mode), suffix=".template-copy")
-                    template_backups[item["target"]] = (str(p.relative_to(target)), sha256_bytes(data))
+                    template_backups[item["target"]] = (p.relative_to(target).as_posix(), sha256_bytes(data))
         journal_items = []
         for item in active:
             b = backups.get(item["target"])
@@ -634,7 +647,7 @@ def cmd_apply(args):
                 "sep_added": sep_added,
                 "payload_sha256": sha256_file(KIT_ROOT / "payload" / item["payload"]),
             })
-        journal = {"stamp": stamp, "backup": str(backup_root.relative_to(target)),
+        journal = {"stamp": stamp, "backup": backup_root.relative_to(target).as_posix(),
                    "items": journal_items}
         atomic_write_json(journal_path(target), journal, fsync=True)
         first_records = dict(state.get("files", {}))
@@ -655,9 +668,9 @@ def cmd_apply(args):
                     first_records[item["target"]] = rec
             state["files"] = first_records
             state.setdefault("history", []).append(
-                {"stamp": stamp, "backup": str(backup_root.relative_to(target)), "records": new_records})
+                {"stamp": stamp, "backup": backup_root.relative_to(target).as_posix(), "records": new_records})
             state["last_stamp"] = stamp
-            state["last_backup"] = str(backup_root.relative_to(target))
+            state["last_backup"] = backup_root.relative_to(target).as_posix()
             atomic_write_json(state_path(target), state, fsync=True)
             journal_path(target).unlink(missing_ok=True)
         except BaseException as orig_exc:
@@ -707,7 +720,7 @@ def verify_one(target: Path, target_rel: str, rec) -> str:
     if rec["mode"] == "copy":
         if sha256_file(dst) != rec["installed_sha256"]:
             return "modified"
-        if target_rel.endswith(".sh") and not (os.lstat(dst).st_mode & 0o111):
+        if os.name != "nt" and target_rel.endswith(".sh") and not (os.lstat(dst).st_mode & 0o111):
             return "not-executable"
         return "ok"
     parts = extract_block(dst.read_bytes(), target_rel)

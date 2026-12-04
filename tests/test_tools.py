@@ -141,6 +141,27 @@ class ToolsTest(unittest.TestCase):
         leftovers = [p.name for p in self.tmp.iterdir() if p.name != "store.tsv"]
         self.assertEqual(leftovers, [])
 
+    def test_failed_append_keeps_previous_line(self):
+        # If writing the new line into the copy fails (e.g. the disk is
+        # full), the store must not be replaced: the previous record for
+        # the same key survives and the command stops with a failure.
+        env = {"DELIVERY_STORE": str(self.store)}
+        filler = "x" * 900
+        args = ["design=done", "widths=both", "tapped=all", "overflow=none",
+                "verified_at=2026-01-01", "definition=end-to-end", f"evidence={filler}"]
+        bash(TOOLS / "delivery-check.sh", "record", "other", *args, env_extra=env)
+        bash(TOOLS / "delivery-check.sh", "record", "victim", *args, env_extra=env)
+        before = self.store.read_bytes()
+        script = (
+            "ulimit -f 1; exec bash \"$1\" record victim "
+            "design=done widths=both tapped=all overflow=none "
+            "verified_at=2026-01-01 definition=end-to-end evidence=prod"
+        )
+        r = subprocess.run(["bash", "-c", script, "x", str(TOOLS / "delivery-check.sh")],
+                           capture_output=True, text=True, env={**os.environ, **env})
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(self.store.read_bytes(), before)
+
     def test_report_gate_money(self):
         env = {"REPORT_GATE_STORE": str(self.store)}
         r = bash(TOOLS / "report-gate.sh", "check", "k", "--money", env_extra=env)

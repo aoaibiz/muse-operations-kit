@@ -97,7 +97,10 @@ class ToolsTest(unittest.TestCase):
         bad = {i: v for i, v in results.items() if v[0] != 0}
         self.assertEqual(bad, {})
         lines = [l for l in self.store.read_text(encoding="utf-8").splitlines() if l.strip()]
-        self.assertEqual(len(lines), 20)
+        slugs = sorted(l.split("\t")[0] for l in lines)
+        leftovers = sorted(p.name for p in self.tmp.iterdir())
+        self.assertEqual(len(lines), 20,
+                         f"lines={len(lines)} slugs={slugs} files={leftovers} results={results}")
 
     def test_report_gate_money(self):
         env = {"REPORT_GATE_STORE": str(self.store)}

@@ -16,14 +16,14 @@ LOCKDIR="$STORE.lockdir"
 lock_acquire() {
   if [ -L "$LOCKDIR" ]; then echo "NG: store lock path is a symlink: $LOCKDIR" >&2; exit 2; fi
   if [ -e "$LOCKDIR" ] && [ ! -d "$LOCKDIR" ]; then echo "NG: store lock path is not a directory: $LOCKDIR" >&2; exit 2; fi
-  local n=0
+  local n=0 total=0
   while ! mkdir "$LOCKDIR" 2>/dev/null; do
-    n=$((n+1))
+    n=$((n+1)); total=$((total+1))
+    if [ $total -gt 1200 ]; then echo "NG: store is locked" >&2; exit 2; fi
     if [ $n -gt 100 ]; then
+      n=0
       if [ -n "$(find "$LOCKDIR" -maxdepth 0 -mmin +1 2>/dev/null)" ]; then
-        if rmdir "$LOCKDIR" 2>/dev/null; then n=0; else echo "NG: store lock is not an empty directory: $LOCKDIR" >&2; exit 2; fi
-      else
-        echo "NG: store is locked" >&2; exit 2
+        if ! rmdir "$LOCKDIR" 2>/dev/null; then echo "NG: store lock is not an empty directory: $LOCKDIR" >&2; exit 2; fi
       fi
     fi
     sleep 0.1 2>/dev/null || sleep 1

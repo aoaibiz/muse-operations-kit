@@ -25,6 +25,7 @@
 ## キット自体の試験
 
 環境：Linux（このキットの開発環境）・Python 3.12。公開後は CI（`.github/workflows/check.yml`、Ubuntu／macOS／Windows × Python 3.9／3.13）で毎回確認される。
+初回の CI（2026-12-05）：6構成すべて成功（https://github.com/aoaibiz/muse-operations-kit/actions/runs/47436169203 ）。この過程で、書き込みの競合で台帳の行が黙って消える環境があることと、Windows での記録パスの区切り文字・プロセス生死判定の違いが見つかり、道具と導入スクリプトを直した（この版に含まれる）。
 
 `tests/` の自動試験 50 件（2026-12-05 実行、全件通過）：
 

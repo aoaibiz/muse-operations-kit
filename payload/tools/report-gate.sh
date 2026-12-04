@@ -55,7 +55,10 @@ case "$cmd" in
         rm -f "$tmp"; lock_release; trap - EXIT
         echo "NG: store is not readable: $STORE" >&2; exit 2
       fi
-      printf '%s\t%s\t%s\t%s\n' "$key" "$now" "$evidence" "$money" >> "$tmp"
+      if ! printf '%s\t%s\t%s\t%s\n' "$key" "$now" "$evidence" "$money" >> "$tmp"; then
+        rm -f "$tmp"; lock_release; trap - EXIT
+        echo "NG: could not append the new line to the copy" >&2; exit 2
+      fi
       if ! mv "$tmp" "$STORE"; then
         rm -f "$tmp"; lock_release; trap - EXIT
         echo "NG: could not replace the store: $STORE" >&2; exit 2

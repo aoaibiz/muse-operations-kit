@@ -47,8 +47,10 @@ case "$cmd" in
     lock_acquire
     trap lock_release EXIT
     tmp=$(mktemp "$STORE.tmp.XXXXXX")
-    K="$key" awk -F '\t' '$1 != ENVIRON["K"]' "$STORE" > "$tmp" && mv "$tmp" "$STORE"
-    printf '%s\t%s\t%s\t%s\n' "$key" "$now" "$evidence" "$money" >> "$STORE"
+    {
+      K="$key" awk -F '\t' '$1 != ENVIRON["K"]' "$STORE"
+      printf '%s\t%s\t%s\t%s\n' "$key" "$now" "$evidence" "$money"
+    } > "$tmp" && mv "$tmp" "$STORE"
     lock_release
     trap - EXIT
     echo "recorded: $key"

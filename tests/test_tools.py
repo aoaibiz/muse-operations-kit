@@ -83,15 +83,19 @@ class ToolsTest(unittest.TestCase):
         env = {"DELIVERY_STORE": str(self.store)}
         args = ["design=done", "widths=both", "tapped=all", "overflow=none",
                 "verified_at=2026-01-01", "definition=end-to-end", "evidence=prod"]
+        results = {}
 
         def one(i):
-            bash(TOOLS / "delivery-check.sh", "record", f"c{i}", *args, env_extra=env)
+            r = bash(TOOLS / "delivery-check.sh", "record", f"c{i}", *args, env_extra=env)
+            results[i] = (r.returncode, r.stderr.strip())
 
         threads = [threading.Thread(target=one, args=(i,)) for i in range(20)]
         for t in threads:
             t.start()
         for t in threads:
             t.join()
+        bad = {i: v for i, v in results.items() if v[0] != 0}
+        self.assertEqual(bad, {})
         lines = [l for l in self.store.read_text(encoding="utf-8").splitlines() if l.strip()]
         self.assertEqual(len(lines), 20)
 

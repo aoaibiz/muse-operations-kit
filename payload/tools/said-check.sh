@@ -9,7 +9,7 @@ case "$key" in
   "") echo "usage: said-check.sh <key>" >&2; exit 2 ;;
 esac
 test -f "$LEDGER" || exit 0
-hit=$(K="$key" awk -F '\t' '$2 == ENVIRON["K"] {print; exit}' "$LEDGER")
+hit=$(K="$key" awk -F '\t' '($2 "") == (ENVIRON["K"] "") {print; exit}' "$LEDGER")
 case "$hit" in
   "") exit 0 ;;
   *) echo "ALREADY TOLD: $hit"; exit 1 ;;

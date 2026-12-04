@@ -44,15 +44,23 @@ case "$cmd" in
     case "$evidence" in *$'\t'*|*$'\n'*) echo "NG: tab/newline not allowed in evidence" >&2; exit 2;; esac
     case "$money" in *$'\t'*|*$'\n'*) echo "NG: tab/newline not allowed in money record" >&2; exit 2;; esac
     now=$(date +%Y-%m-%dT%H:%M:%S%z)
-    lock_acquire
-    trap lock_release EXIT
-    tmp=$(mktemp "$STORE.tmp.XXXXXX")
-    {
-      K="$key" awk -F '\t' '$1 != ENVIRON["K"]' "$STORE"
-      printf '%s\t%s\t%s\t%s\n' "$key" "$now" "$evidence" "$money"
-    } > "$tmp" && mv "$tmp" "$STORE"
-    lock_release
-    trap - EXIT
+    ok=""
+    attempt=0
+    while [ $attempt -lt 10 ]; do
+      attempt=$((attempt+1))
+      lock_acquire
+      trap lock_release EXIT
+      tmp=$(mktemp "$STORE.tmp.XXXXXX")
+      {
+        K="$key" awk -F '\t' '$1 != ENVIRON["K"]' "$STORE"
+        printf '%s\t%s\t%s\t%s\n' "$key" "$now" "$evidence" "$money"
+      } > "$tmp" && mv "$tmp" "$STORE"
+      lock_release
+      trap - EXIT
+      if K="$key" awk -F '\t' '$1 == ENVIRON["K"] {f=1} END {exit !f}' "$STORE"; then ok=1; break; fi
+      sleep 0.2 2>/dev/null || sleep 1
+    done
+    case "$ok" in "") echo "NG: record did not stick for $key" >&2; exit 2;; esac
     echo "recorded: $key"
     ;;
   check)

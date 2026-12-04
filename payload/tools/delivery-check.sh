@@ -53,17 +53,28 @@ case "$cmd" in
       esac
     done
     now=$(date +%Y-%m-%dT%H:%M:%S%z)
-    lock_acquire
-    trap lock_release EXIT
-    tmp=$(mktemp "$STORE.tmp.XXXXXX")
-    {
-      S="$slug" awk -F '\t' '$1 != ENVIRON["S"]' "$STORE"
-      printf '%s\t%s' "$slug" "$now"
-      for kv in "$@"; do printf '\t%s' "$kv"; done
-      printf '\n'
-    } > "$tmp" && mv "$tmp" "$STORE"
-    lock_release
-    trap - EXIT
+    # Write, then read back: if the line is not in the store (a racing
+    # writer won the rename), write it again. A record that silently
+    # disappears is worse than a slow one.
+    ok=""
+    attempt=0
+    while [ $attempt -lt 10 ]; do
+      attempt=$((attempt+1))
+      lock_acquire
+      trap lock_release EXIT
+      tmp=$(mktemp "$STORE.tmp.XXXXXX")
+      {
+        S="$slug" awk -F '\t' '$1 != ENVIRON["S"]' "$STORE"
+        printf '%s\t%s' "$slug" "$now"
+        for kv in "$@"; do printf '\t%s' "$kv"; done
+        printf '\n'
+      } > "$tmp" && mv "$tmp" "$STORE"
+      lock_release
+      trap - EXIT
+      if S="$slug" awk -F '\t' '$1 == ENVIRON["S"] {f=1} END {exit !f}' "$STORE"; then ok=1; break; fi
+      sleep 0.2 2>/dev/null || sleep 1
+    done
+    case "$ok" in "") echo "NG: record did not stick for $slug" >&2; exit 2;; esac
     echo "recorded: $slug"
     ;;
   check)

@@ -63,15 +63,25 @@ case "$cmd" in
       lock_acquire
       trap lock_release EXIT
       tmp=$(mktemp "$STORE.tmp.XXXXXX")
+      # The copy of the existing lines must succeed before anything is
+      # replaced: if the store cannot be read, stop with the reason and
+      # leave the store untouched (never rewrite from an empty copy).
+      if ! S="$slug" awk -F '\t' '($1 "") != (ENVIRON["S"] "")' "$STORE" > "$tmp"; then
+        rm -f "$tmp"; lock_release; trap - EXIT
+        echo "NG: store is not readable: $STORE" >&2; exit 2
+      fi
       {
-        S="$slug" awk -F '\t' '$1 != ENVIRON["S"]' "$STORE"
         printf '%s\t%s' "$slug" "$now"
         for kv in "$@"; do printf '\t%s' "$kv"; done
         printf '\n'
-      } > "$tmp" && mv "$tmp" "$STORE"
+      } >> "$tmp"
+      if ! mv "$tmp" "$STORE"; then
+        rm -f "$tmp"; lock_release; trap - EXIT
+        echo "NG: could not replace the store: $STORE" >&2; exit 2
+      fi
       lock_release
       trap - EXIT
-      if S="$slug" awk -F '\t' '$1 == ENVIRON["S"] {f=1} END {exit !f}' "$STORE"; then ok=1; break; fi
+      if S="$slug" awk -F '\t' '($1 "") == (ENVIRON["S"] "") {f=1} END {exit !f}' "$STORE"; then ok=1; break; fi
       sleep 0.2 2>/dev/null || sleep 1
     done
     case "$ok" in "") echo "NG: record did not stick for $slug" >&2; exit 2;; esac
@@ -79,7 +89,7 @@ case "$cmd" in
     ;;
   check)
     case "$slug" in "") echo "usage: delivery-check.sh check <slug>" >&2; exit 2;; esac
-    row=$(S="$slug" awk -F '\t' '$1 == ENVIRON["S"] {print; exit}' "$STORE")
+    row=$(S="$slug" awk -F '\t' '($1 "") == (ENVIRON["S"] "") {print; exit}' "$STORE")
     case "$row" in "") echo "NG: no delivery record for $slug"; exit 1;; esac
     missing=""
     fields_list=$(printf '%s' "$FIELDS" | tr ',' ' ')
